@@ -1,0 +1,130 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "SICAE-ELY",
+        "description": "Customer area credentials. They stay in Home Assistant and are only used to read.",
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        }
+      },
+      "reauth_confirm": {
+        "title": "SICAE-ELY",
+        "description": "The site refuses the sign-in of {user}. Check the customer area, then enter the password.",
+        "data": {
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Username or password refused",
+      "cannot_connect": "The customer area does not answer",
+      "no_contract": "No contract on this account"
+    },
+    "abort": {
+      "already_configured": "Account already added",
+      "reauth_successful": "Signed in again"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "index": {
+        "name": "Meter index"
+      },
+      "derniere_consommation": {
+        "name": "Last period consumption"
+      },
+      "consommation_annuelle": {
+        "name": "12-month consumption"
+      },
+      "prix_moyen": {
+        "name": "Average price per kWh"
+      },
+      "derniere_facture": {
+        "name": "Last invoice"
+      },
+      "solde": {
+        "name": "Balance"
+      },
+      "factures_a_regler": {
+        "name": "Unpaid invoices"
+      },
+      "prochaine_echeance": {
+        "name": "Next payment"
+      },
+      "date_prochaine_echeance": {
+        "name": "Next payment date"
+      },
+      "date_prochaine_releve": {
+        "name": "Next meter reading"
+      },
+      "date_prochaine_facture": {
+        "name": "Next invoice"
+      },
+      "tarif": {
+        "name": "Tariff"
+      },
+      "puissance_souscrite": {
+        "name": "Subscribed power"
+      },
+      "consommation_jour": {
+        "name": "Last day consumption"
+      },
+      "puissance_max": {
+        "name": "Last day peak power"
+      },
+      "dernier_jour_publie": {
+        "name": "Last day published"
+      },
+      "jour_record": {
+        "name": "Record day"
+      },
+      "puissance_record": {
+        "name": "Record power"
+      },
+      "dernier_jour_detaille": {
+        "name": "Last detailed day"
+      },
+      "moyenne_jour_mesure": {
+        "name": "Measured daily average"
+      },
+      "moyenne_jour": {
+        "name": "Daily average"
+      },
+      "annee_en_cours": {
+        "name": "Current year"
+      },
+      "trimestre_compare": {
+        "name": "Quarter versus last year"
+      },
+      "annee_comparee": {
+        "name": "Year versus last year"
+      },
+      "prevision_annee": {
+        "name": "Year forecast"
+      },
+      "cout_trimestre": {
+        "name": "Cost of last reading"
+      },
+      "cout_annee": {
+        "name": "Cost of current year"
+      },
+      "cout_12_mois": {
+        "name": "Cost over 12 months"
+      },
+      "index_debut": {
+        "name": "Start index"
+      },
+      "nature_releve": {
+        "name": "Reading type"
+      },
+      "releves": {
+        "name": "Readings"
+      },
+      "factures": {
+        "name": "Invoices"
+      }
+    }
+  }
+}

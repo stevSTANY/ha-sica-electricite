@@ -1,0 +1,130 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "SICAE-ELY",
+        "description": "Identifiants de l'espace client. Ils restent dans Home Assistant et ne servent qu'à lire.",
+        "data": {
+          "username": "Identifiant",
+          "password": "Mot de passe"
+        }
+      },
+      "reauth_confirm": {
+        "title": "SICAE-ELY",
+        "description": "Le site refuse la connexion de {user}. Vérifie sur l'espace client, puis saisis le mot de passe.",
+        "data": {
+          "password": "Mot de passe"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Identifiant ou mot de passe refusé",
+      "cannot_connect": "L'espace client ne répond pas",
+      "no_contract": "Aucun contrat sur ce compte"
+    },
+    "abort": {
+      "already_configured": "Ce compte est déjà ajouté",
+      "reauth_successful": "Connexion rétablie"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "index": {
+        "name": "Index du compteur"
+      },
+      "derniere_consommation": {
+        "name": "Consommation du dernier relevé"
+      },
+      "consommation_annuelle": {
+        "name": "Consommation sur 12 mois"
+      },
+      "prix_moyen": {
+        "name": "Prix moyen du kWh TTC"
+      },
+      "derniere_facture": {
+        "name": "Dernière facture"
+      },
+      "solde": {
+        "name": "Solde"
+      },
+      "factures_a_regler": {
+        "name": "Factures à régler"
+      },
+      "prochaine_echeance": {
+        "name": "Prochaine échéance"
+      },
+      "date_prochaine_echeance": {
+        "name": "Date de la prochaine échéance"
+      },
+      "date_prochaine_releve": {
+        "name": "Prochaine relève"
+      },
+      "date_prochaine_facture": {
+        "name": "Prochaine facture"
+      },
+      "tarif": {
+        "name": "Tarif"
+      },
+      "puissance_souscrite": {
+        "name": "Puissance souscrite"
+      },
+      "consommation_jour": {
+        "name": "Consommation du dernier jour"
+      },
+      "puissance_max": {
+        "name": "Puissance max du dernier jour"
+      },
+      "dernier_jour_publie": {
+        "name": "Dernier jour publié"
+      },
+      "jour_record": {
+        "name": "Jour record"
+      },
+      "puissance_record": {
+        "name": "Puissance record"
+      },
+      "dernier_jour_detaille": {
+        "name": "Dernier jour détaillé"
+      },
+      "moyenne_jour_mesure": {
+        "name": "Moyenne par jour mesurée"
+      },
+      "moyenne_jour": {
+        "name": "Moyenne par jour"
+      },
+      "annee_en_cours": {
+        "name": "Année en cours"
+      },
+      "trimestre_compare": {
+        "name": "Trimestre comparé à l'an dernier"
+      },
+      "annee_comparee": {
+        "name": "Année comparée à l'an dernier"
+      },
+      "prevision_annee": {
+        "name": "Prévision de l'année"
+      },
+      "cout_trimestre": {
+        "name": "Coût du dernier relevé"
+      },
+      "cout_annee": {
+        "name": "Coût de l'année en cours"
+      },
+      "cout_12_mois": {
+        "name": "Coût sur 12 mois"
+      },
+      "index_debut": {
+        "name": "Index de début"
+      },
+      "nature_releve": {
+        "name": "Nature du relevé"
+      },
+      "releves": {
+        "name": "Relevés"
+      },
+      "factures": {
+        "name": "Factures"
+      }
+    }
+  }
+}

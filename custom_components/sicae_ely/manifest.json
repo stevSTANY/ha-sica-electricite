@@ -1,0 +1,17 @@
+{
+  "domain": "sicae_ely",
+  "name": "SICAE-ELY",
+  "after_dependencies": [
+    "recorder"
+  ],
+  "codeowners": [
+    "@stevSTANY"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/stevSTANY/ha-sicae-ely",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/stevSTANY/ha-sicae-ely/issues",
+  "requirements": [],
+  "version": "1.2.1"
+}
