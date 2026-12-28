@@ -26,7 +26,7 @@ async def test_add(hass, site):
         assert r["errors"] == {"base": code}
     site.side_effect, site.return_value = None, [{}]
     r = await hass.config_entries.flow.async_configure(r["flow_id"], ACCOUNT)
-    assert r["type"] is FlowResultType.CREATE_ENTRY and r["title"] == "Sica" and r["data"] == ACCOUNT
+    assert r["type"] is FlowResultType.CREATE_ENTRY and r["title"] == "Sica Électricité" and r["data"] == ACCOUNT
     r = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"}, data=ACCOUNT)
     assert r["reason"] == "already_configured"
 

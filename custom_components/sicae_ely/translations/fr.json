@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "Sica",
+        "title": "Sica Électricité",
         "description": "Identifiants de l'espace client. Ils restent dans Home Assistant et ne servent qu'à lire.",
         "data": {
           "username": "Identifiant",
@@ -10,7 +10,7 @@
         }
       },
       "reauth_confirm": {
-        "title": "Sica",
+        "title": "Sica Électricité",
         "description": "Le site refuse la connexion de {user}. Vérifie sur l'espace client, puis saisis le mot de passe.",
         "data": {
           "password": "Mot de passe"
