@@ -19,10 +19,18 @@ This is not live data: SICAE-ELY publishes one reading per quarter, and daily co
 
 ## Installation
 
-1. Copy the `custom_components/sicae_ely` folder into the `custom_components` folder of your Home Assistant configuration.
-2. Restart Home Assistant.
-3. Go to **Settings → Devices & services → Add integration** and search for **Sica Électricité**.
-4. Enter the login and password of your customer account.
+With the Marketplace (formerly HACS):
+
+1. Open the Marketplace, menu ⋮ → **Custom repositories**.
+2. Paste `https://github.com/stevSTANY/ha-sica-electricite`, type **Integration**, then download **Sica Électricité**.
+3. Restart Home Assistant.
+
+Or by hand: copy the `custom_components/sicae_ely` folder into the `custom_components` folder of your configuration, then restart.
+
+Then:
+
+1. Go to **Settings → Devices & services → Add integration** and search for **Sica Électricité**.
+2. Enter the login and password of your customer account.
 
 Home Assistant 2026.3 or later is required. If the password changes, Home Assistant asks for the new one.
 
