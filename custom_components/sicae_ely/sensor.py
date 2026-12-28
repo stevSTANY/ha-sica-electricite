@@ -260,7 +260,7 @@ class SicaeSensor(CoordinatorEntity[SicaeCoordinator], SensorEntity):
         pds = coordinator.data[prm]["contract"].get("pds") or {}
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, prm)},
-            name="SICAE",
+            name="Sica",
             manufacturer="SICAE-ELY",
             model="Compteur Linky" if pds.get("linky") else "Compteur électrique",
             serial_number=pds.get("numeroCompteur"),

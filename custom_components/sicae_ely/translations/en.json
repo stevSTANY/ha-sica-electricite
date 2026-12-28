@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "SICAE-ELY",
+        "title": "Sica",
         "description": "Customer area credentials. They stay in Home Assistant and are only used to read.",
         "data": {
           "username": "Username",
@@ -10,7 +10,7 @@
         }
       },
       "reauth_confirm": {
-        "title": "SICAE-ELY",
+        "title": "Sica",
         "description": "The site refuses the sign-in of {user}. Check the customer area, then enter the password.",
         "data": {
           "password": "Password"

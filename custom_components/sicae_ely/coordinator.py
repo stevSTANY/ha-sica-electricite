@@ -148,8 +148,8 @@ class SicaeCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         if "recorder" not in self.hass.config.components:
             return
         for kind, name, unit, unit_class, daily in (
-            ("consommation", "SICAE consommation", UnitOfEnergy.KILO_WATT_HOUR, "energy", data["daily_kwh"]),
-            ("cout", "SICAE coût TTC", CURRENCY_EURO, None, data["daily_cost"]),
+            ("consommation", "Sica consommation", UnitOfEnergy.KILO_WATT_HOUR, "energy", data["daily_kwh"]),
+            ("cout", "Sica coût TTC", CURRENCY_EURO, None, data["daily_cost"]),
         ):
             if not daily:
                 continue

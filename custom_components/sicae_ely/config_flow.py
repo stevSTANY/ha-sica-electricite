@@ -38,7 +38,7 @@ class SicaeConfigFlow(ConfigFlow, domain=DOMAIN):
             error = await self._check(user, user_input[CONF_PASSWORD])
             if error is None:
                 return self.async_create_entry(
-                    title="SICAE-ELY", data={CONF_USERNAME: user, CONF_PASSWORD: user_input[CONF_PASSWORD]}
+                    title="Sica", data={CONF_USERNAME: user, CONF_PASSWORD: user_input[CONF_PASSWORD]}
                 )
             errors["base"] = error
         return self.async_show_form(
