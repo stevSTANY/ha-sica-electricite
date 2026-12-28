@@ -1,5 +1,7 @@
 # Sica Électricité pour Home Assistant
 
+**[English version](README.en.md)**
+
 <img src="custom_components/sicae_ely/brand/icon.png" width="96" alt="">
 
 Affiche dans Home Assistant les données de ton compte SICAE-ELY, le fournisseur d'électricité : relevés, factures, échéances et consommation par jour quand elle est publiée.
