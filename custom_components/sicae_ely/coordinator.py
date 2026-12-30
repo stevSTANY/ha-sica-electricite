@@ -24,10 +24,11 @@ from .portal import CURVE, INDEX, VIEWS, SicaePortal, parse_curve, parse_days, p
 
 _LOGGER = logging.getLogger(__name__)
 PORTAL_TRIES = 6  # échecs de suite avant d'attendre la prochaine lecture
-PORTAL_RETRY_SECONDS = 60
-# Le site se fige après une vingtaine de pages dans la même session : on en ouvre une nouvelle avant.
+PORTAL_RETRY_SECONDS = 60  # puis 4, 9, 16 et 25 minutes
+# Le site fige une session après une vingtaine de pages, et le compte entier après une centaine. L'historique est donc
+# lu en plusieurs fois : au plus 60 pages par lecture, la suite à la lecture suivante.
 PAGES_PER_SESSION = 12
-SESSIONS_MAX = 25
+SESSIONS_MAX = 5
 SESSION_PAUSE_SECONDS = 10
 
 type SicaeConfigEntry = ConfigEntry[SicaeCoordinator]
@@ -54,6 +55,7 @@ class SicaeCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         self._contracts: dict[str, dict[str, Any]] = {}
         self._portal_prm: str | None = None
         self._changed = False
+        self._empty_indexes = 0
         self._tz: tzinfo = dt_util.UTC
         self._imported: dict[str, list[StatisticData]] = {}
         # Le site reste bloqué si les deux portails se connectent en même temps avec le même compte.
@@ -87,14 +89,16 @@ class SicaeCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
 
     async def _async_read_portal(self) -> None:
         """Quand le site se fige, garde les mois déjà lus et reprend un peu plus tard avec une nouvelle session."""
-        failures = 0
+        failures = sessions = 0
+        self._empty_indexes = 0
         months: dict[str, list[tuple[int, int]]] = {}  # vues déjà ouvertes pendant cette lecture
-        for _ in range(SESSIONS_MAX):
+        while sessions < SESSIONS_MAX:
             try:
                 async with self._lock:
                     if await self._async_read_portal_pages(months):
                         return
                 failures = 0
+                sessions += 1
                 await asyncio.sleep(SESSION_PAUSE_SECONDS)
             except SicaeAuthError as err:
                 _LOGGER.warning("Consommation par jour non lue : %s", err)
@@ -104,8 +108,11 @@ class SicaeCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
                 _LOGGER.info("Lecture par jour interrompue (échec %s) : %s", failures, err)
                 if failures == PORTAL_TRIES:
                     break
-                await asyncio.sleep(PORTAL_RETRY_SECONDS)
-        _LOGGER.warning("Consommation par jour incomplète, suite à la prochaine lecture")
+                await asyncio.sleep(PORTAL_RETRY_SECONDS * failures**2)
+        else:
+            _LOGGER.debug("Suite de l'historique à la prochaine lecture")
+            return
+        _LOGGER.warning("Le suivi de consommation ne répond pas, nouvel essai à la prochaine lecture")
 
     async def _async_read_portal_pages(self, months: dict[str, list[tuple[int, int]]]) -> bool:
         """Une session sur le portail. Vrai quand tout est lu."""
@@ -144,32 +151,33 @@ class SicaeCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
             return True
         # Un mois est définitif une dizaine de jours après sa fin ; d'ici là, il est relu.
         settled = (dt_util.now().date() - timedelta(days=10)).strftime("%Y-%m")
-        for view in VIEWS:
-            empty = 0
-            for year, month in reversed(months[view][:-1]):
-                name = f"{year}-{month:02d}"
-                key = f"{view}:{name}"
-                done = self._curves[prm]["fait"]
-                if key in done or key in months:
-                    continue
-                # Le site ne garde pas l'index d'avant le compteur actuel : inutile de lire tous les mois vides.
-                if view == INDEX and empty == 2:
-                    done.append(key)
-                    self._changed = True
-                    continue
-                if pages >= PAGES_PER_SESSION:
-                    return False
-                html = await portal.page(view, (year, month))
-                pages += 1
-                found = self._keep(prm, view, html)
-                self._changed |= found
-                empty = 0 if found or view != INDEX or parse_days(view, html) else empty + 1
-                # Un mois de courbe proposé par le site a toujours des mesures : vide, la page était incomplète.
-                if name < settled and (view != CURVE or parse_curve(html, self._tz)):
-                    done.append(key)
-                    self._changed = True
-                else:
-                    months[key] = []
+        done = self._curves[prm]["fait"]
+        # Du plus récent au plus ancien, toutes les vues d'un mois ensemble.
+        for month, view in sorted(
+            ((m, v) for v in VIEWS for m in months[v][:-1]), key=lambda x: (x[0], -VIEWS.index(x[1])), reverse=True
+        ):
+            name = f"{month[0]}-{month[1]:02d}"
+            key = f"{view}:{name}"
+            if key in done or key in months:
+                continue
+            # Le site ne garde pas l'index d'avant le compteur actuel : inutile de lire tous les mois vides.
+            if view == INDEX and self._empty_indexes == 2:
+                done.append(key)
+                self._changed = True
+                continue
+            if pages >= PAGES_PER_SESSION:
+                return False
+            html = await portal.page(view, month)
+            pages += 1
+            self._changed |= self._keep(prm, view, html)
+            if view == INDEX:
+                self._empty_indexes = 0 if parse_days(view, html) else self._empty_indexes + 1
+            # Un mois de courbe proposé par le site a toujours des mesures : vide, la page était incomplète.
+            if name < settled and (view != CURVE or parse_curve(html, self._tz)):
+                done.append(key)
+                self._changed = True
+            else:
+                months[key] = []
         return True
 
     def _keep(self, prm: str, view: str, html: str) -> bool:

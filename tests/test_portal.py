@@ -75,6 +75,7 @@ async def test_read(recorder_mock, hass, hass_storage):
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done(wait_background_tasks=True)
         # 4 vues récentes, 7 mois anciens pour chacune ; l'index s'arrête après deux mois vides ; un essai raté.
+        assert calls[-1][1] == (2026, 5) and calls[7][1] == (2026, 11)
         assert len(calls) == 4 + 7 * 3 + 3 + 1
         calls.clear()
         await entry.runtime_data.async_refresh()

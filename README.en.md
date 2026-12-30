@@ -24,7 +24,7 @@ This is not live data: SICAE-ELY publishes the data of a day on the next day, an
 
 "Estimated" costs use the average price of your latest bills, subscription included.
 
-The first read of the full history takes several minutes: the site is read gently, page by page. After that, only recent months are read again.
+Recent months arrive within minutes. The older history then fills in by itself over one to three days: the site blocks the account for a while when too many pages are read at once.
 
 ## Installation
 

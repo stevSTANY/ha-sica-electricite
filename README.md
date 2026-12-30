@@ -24,7 +24,7 @@ Ce n'est pas du direct : SICAE-ELY publie les mesures d'un jour le lendemain, et
 
 Les coûts « estimés » utilisent le prix moyen de tes dernières factures, abonnement compris.
 
-La première lecture de tout l'historique prend plusieurs minutes : le site est lu doucement, page par page. Ensuite, seuls les mois récents sont relus.
+Les mois récents arrivent en quelques minutes. L'historique plus ancien se complète ensuite tout seul, en un à trois jours : le site bloque le compte un moment quand on lit trop de pages d'un coup.
 
 ## Installation
 
