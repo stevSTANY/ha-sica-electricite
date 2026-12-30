@@ -164,7 +164,8 @@ class SicaeCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
                 found = self._keep(prm, view, html)
                 self._changed |= found
                 empty = 0 if found or view != INDEX or parse_days(view, html) else empty + 1
-                if name < settled:
+                # Un mois de courbe proposé par le site a toujours des mesures : vide, la page était incomplète.
+                if name < settled and (view != CURVE or parse_curve(html, self._tz)):
                     done.append(key)
                     self._changed = True
                 else:

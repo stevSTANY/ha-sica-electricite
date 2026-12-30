@@ -35,12 +35,20 @@ _PRM = re.compile(r"Mon PRM\D{0,40}?(\d{14})")
 
 
 _UNIT = re.compile(r"<th\b[^>]*>[^<]*\(en\s+([kM]?Wh?)\)", re.I)
-_POINT = re.compile(r"\['(\d{4}-\d\d-\d\d \d\d:\d\d)',\s*(-?[\d.]+),")
+_OFFSET = re.compile(r"<th\b[^>]*>\s*H\s*\+\s*(\d+)\s*'")
 
 
 def _attr(tag: str, name: str) -> str | None:
     m = re.search(rf'\b{name}="([^"]*)"', tag, re.I)
     return unescape(m[1]) if m else None
+
+
+def _number(cell: str) -> float | None:
+    text = re.sub(r"[^\d,.-]", "", unescape(re.sub(r"<[^>]+>", "", cell))).replace(",", ".")
+    try:
+        return float(text)
+    except ValueError:
+        return None
 
 
 def parse_months(html: str) -> list[tuple[int, int]]:
@@ -52,13 +60,7 @@ def parse_rows(html: str) -> dict[str, tuple[str | None, list[float]]]:
     """Jour ISO → (heure, valeurs des colonnes)."""
     out = {}
     for d, m, y, hour, rest in _ROW.findall(html):
-        values = []
-        for cell in _CELL.findall(rest):
-            text = re.sub(r"[^\d,.-]", "", unescape(re.sub(r"<[^>]+>", "", cell))).replace(",", ".")
-            try:
-                values.append(float(text))
-            except ValueError:
-                continue
+        values = [v for cell in _CELL.findall(rest) if (v := _number(cell)) is not None]
         if values:
             out[f"{y}-{m}-{d}"] = (hour or None, values)
     return out
@@ -87,20 +89,26 @@ def parse_days(view: str, html: str) -> dict[str, dict]:
 def parse_curve(html: str, tz: tzinfo) -> dict[str, float]:
     """Début de chaque demi-heure (secondes UTC, en texte pour le JSON) → puissance moyenne en W.
 
-    Le site note la fin de la demi-heure, à l'heure de Paris. On lit les points du graphique : le tableau, lui, met 0
-    quand la mesure manque. La nuit du passage à l'heure d'hiver, la même heure revient deux fois, dans l'ordre.
+    Une ligne du tableau par heure, une colonne par mesure (H + 0', H + 30'). Le site note la fin de la mesure, à
+    l'heure de Paris, et met 0 quand elle manque : ces points sont ignorés. Le graphique n'est pas lu, car le site ne
+    l'envoie qu'aux navigateurs. La nuit du passage à l'heure d'hiver, la même heure revient sur deux lignes.
     """
-    start = html.find("jqplot(")
-    if start < 0:
+    offsets = [int(m) for m in _OFFSET.findall(unescape(html))]
+    if not offsets:
         return {}
+    step = 60 // len(offsets)
     scale = parse_scale(html) * 1000
     seen: set[str] = set()
-    out: dict[str, float] = {}
-    for when, value in _POINT.findall(html, start):
-        end = datetime.fromisoformat(when).replace(tzinfo=tz, fold=int(when in seen))
+    slots: dict[int, list[float]] = {}
+    for d, m, y, hour, rest in _ROW.findall(html):
+        when = f"{y}-{m}-{d} {hour or '00:00'}"
+        row = datetime.fromisoformat(when).replace(tzinfo=tz, fold=int(when in seen)).astimezone(timezone.utc)
         seen.add(when)
-        out[str(int((end.astimezone(timezone.utc) - timedelta(minutes=30)).timestamp()))] = round(float(value) * scale, 1)
-    return out
+        for offset, cell in zip(offsets, _CELL.findall(rest)):
+            if value := _number(cell):
+                start = int((row + timedelta(minutes=offset - step)).timestamp())
+                slots.setdefault(start - start % 1800, []).append(value)
+    return {str(start): round(sum(v) / len(v) * scale, 1) for start, v in slots.items()}
 
 
 def parse_prm(html: str) -> str | None:

@@ -13,7 +13,15 @@ def table(head, rows):
     return f'<table><tr><th class="x">Jour</th><th class="x">{head}</th></tr>{cells}</table>'
 
 def curve(points, unit="W"):
-    return "jqplot('g', [[" + ",".join(f"['{t}', {v}, '{v}']" for t, v in points) + f"]]);</script><table><th>Courbe de charge (en {unit})</th></table>"
+    """Une ligne par heure ; 0 quand la mesure manque, comme sur le site."""
+    rows = []
+    for t, v in points:
+        when, minute = f"{t[8:10]}/{t[5:7]}/{t[:4]} {t[11:13]}:00", t[14:16]
+        if not rows or rows[-1][0] != when or minute == "00":
+            rows.append([when, "0,000", "0,000"])
+        rows[-1][1 if minute == "00" else 2] = f"{v:,.3f}".replace(",", " ").replace(".", ",")
+    body = "".join(f'<tr><td class="TableauEnergieLabel">{d}</td><td><span>{a}</span></td><td><span>{b}</span></td><td></td></tr>' for d, a, b in rows)
+    return f"<table><tr><th>Horaire</th><th>Courbe de charge (en {unit})</th></tr><tr><th>H</th><th>H + 0'</th><th>H + 30'</th></tr>{body}</table>"
 
 day = portal.parse_days
 assert day("ConsoJour", table("Consommation Base (en kWh)", [("01/12/2026", "17,622")])) == {"2026-12-01": {"kwh": 17.622}}

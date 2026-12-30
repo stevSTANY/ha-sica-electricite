@@ -25,8 +25,10 @@ def page(view, month=None):
     days = [d for n in range(31) if (d := date(y, m, 1) + timedelta(days=n)).month == m and d < TODAY]
     head = f"<p>Mon PRM : {PRM}</p>" + "".join(f'<option value="01/{b:02d}/{a}">' for a, b in MONTHS)
     if view == "CourbeMois":
-        ends = [datetime(d.year, d.month, d.day, h, mn) for d in days for h in range(24) for mn in (0, 30)]
-        return head + "jqplot('g',[[" + ",".join(f"['{t:%Y-%m-%d %H:%M}', 500, '500']" for t in ends) + "]])<th>Courbe (en W)</th>"
+        return head + "<th>Courbe (en W)</th><th>H + 0'</th><th>H + 30'</th>" + "".join(
+            f'<tr><td class="TableauEnergieLabel">{d:%d/%m/%Y} {h:02d}:00</td><td>500,000</td><td>500,000</td></tr>'
+            for d in days for h in range(24)
+        )
     unit, value, hour = {
         "ConsoJour": ("(en kWh)", "12,000", ""), "MesureMax": ("(en kW)", "3,000", " 19:30:00"), "IndexJour": ("", "100", "")
     }[view]
