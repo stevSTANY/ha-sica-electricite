@@ -8,6 +8,11 @@ Shows the data of your account with SICAE-ELY, a French electricity supplier, in
 
 **Personal, unofficial project. It is not made, supported or approved by SICAE-ELY.**
 
+Available in the official Home Assistant Marketplace:
+
+[![Open in the Home Assistant Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=stevSTANY&repository=ha-sica-electricite&category=integration)
+[![Add the integration to Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=sicae_ely)
+
 ## What you get
 
 - meter index, consumption for the last period, the year and 12 months;
@@ -28,18 +33,22 @@ Recent months arrive within minutes. The older history then fills in by itself o
 
 ## Installation
 
-With the Marketplace (formerly HACS):
+**Sica Électricité** is available in the official Home Assistant Marketplace (formerly HACS). You don't need to add a custom repository.
 
-1. Open the Marketplace, menu ⋮ → **Custom repositories**.
-2. Paste `https://github.com/stevSTANY/ha-sica-electricite`, type **Integration**, then download **Sica Électricité**.
-3. Restart Home Assistant.
+1. Open the integration's page with this button, then click **Download**:
 
-Or by hand: copy the `custom_components/sicae_ely` folder into the `custom_components` folder of your configuration, then restart.
+   [![Open in the Home Assistant Marketplace](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=stevSTANY&repository=ha-sica-electricite&category=integration)
 
-Then:
+   Without the button: open the Marketplace and search for **Sica Électricité**.
+2. Restart Home Assistant.
+3. Add the integration with this button:
 
-1. Go to **Settings → Devices & services → Add integration** and search for **Sica Électricité**.
-2. Enter the login and password of your customer account.
+   [![Add the integration to Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=sicae_ely)
+
+   Without the button: **Settings → Devices & services → Add integration**, then search for **Sica Électricité**.
+4. Enter the login and password of your customer account.
+
+To install by hand, without the Marketplace: copy the `custom_components/sicae_ely` folder into the `custom_components` folder of your configuration, restart, then continue from step 3.
 
 Home Assistant 2026.3 or later is required. If the password changes, Home Assistant asks for the new one.
 
