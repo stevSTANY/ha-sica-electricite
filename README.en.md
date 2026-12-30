@@ -4,18 +4,27 @@
 
 <img src="custom_components/sicae_ely/brand/icon.png" width="96" alt="">
 
-Shows the data of your account with SICAE-ELY, a French electricity supplier, in Home Assistant: meter readings, bills, due dates, and daily consumption when it is published.
+Shows the data of your account with SICAE-ELY, a French electricity supplier, in Home Assistant: meter readings, bills, due dates, plus daily and hourly consumption, load curve and power when they are published.
 
 **Personal, unofficial project. It is not made, supported or approved by SICAE-ELY.**
 
 ## What you get
 
 - meter index, consumption for the last period, the year and 12 months;
+- consumption of the last day, the last 7 days and the month, with comparison and estimated cost;
+- meter index of each day;
+- highest, average and lowest power of the last day, share of the subscribed power used;
+- half-hourly load curve, typical day over the last 30 days and busiest hour;
+- totals by month, season and year;
 - comparison with last year, forecast for the year, record day;
 - bills, balance, next due date, average price per kWh;
 - the full history in the statistics, ready for the Energy dashboard (consumption and cost).
 
-This is not live data: SICAE-ELY publishes one reading per quarter, and daily consumption only for some periods. Between two readings without details, the consumption is spread evenly over the days.
+This is not live data: SICAE-ELY publishes the data of a day on the next day, and only for some periods. The statistics are hourly when the load curve exists. Between two readings without details, the consumption is spread evenly over the days.
+
+"Estimated" costs use the average price of your latest bills, subscription included.
+
+The first read of the full history takes several minutes: the site is read gently, page by page. After that, only recent months are read again.
 
 ## Installation
 
@@ -52,5 +61,6 @@ Home Assistant 2026.3 or later is required. If the password changes, Home Assist
 
 ```
 python tests/run_overview.py
+python tests/run_portal_pages.py  # needs aiohttp
 pip install pytest-homeassistant-custom-component && pytest
 ```

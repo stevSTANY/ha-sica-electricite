@@ -2,5 +2,5 @@
 from datetime import timedelta
 
 DOMAIN = "sicae_ely"
-# SICAE ne publie qu'un relevé par trimestre : deux lectures par jour suffisent largement.
+# SICAE publie les mesures d'un jour le lendemain : deux lectures par jour suffisent.
 UPDATE_INTERVAL = timedelta(hours=12)

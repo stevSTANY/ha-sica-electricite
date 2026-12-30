@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta, tzinfo
 import logging
 from typing import Any
 
@@ -20,13 +20,22 @@ from homeassistant.util import dt as dt_util
 from . import calc
 from .api import SicaeAuthError, SicaeClient, SicaeError
 from .const import DOMAIN, UPDATE_INTERVAL
-from .portal import SicaePortal
+from .portal import CURVE, INDEX, VIEWS, SicaePortal, parse_curve, parse_days, parse_months, parse_prm
 
 _LOGGER = logging.getLogger(__name__)
-PORTAL_TRIES = 6
+PORTAL_TRIES = 6  # échecs de suite avant d'attendre la prochaine lecture
 PORTAL_RETRY_SECONDS = 60
+# Le site se fige après une vingtaine de pages dans la même session : on en ouvre une nouvelle avant.
+PAGES_PER_SESSION = 12
+SESSIONS_MAX = 25
+SESSION_PAUSE_SECONDS = 10
 
 type SicaeConfigEntry = ConfigEntry[SicaeCoordinator]
+
+
+def stores(hass: HomeAssistant, entry_id: str) -> tuple[Store, Store]:
+    """Fichiers gardés : les jours {prm: {jour ISO: {kwh, kw, a, idx}}}, puis {prm: {fait: [vue:mois], courbe: {début: W}}}."""
+    return Store(hass, 1, f"{DOMAIN}.{entry_id}"), Store(hass, 1, f"{DOMAIN}.{entry_id}.courbe")
 
 
 class SicaeCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
@@ -39,10 +48,14 @@ class SicaeCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         self.client = SicaeClient(
             async_create_clientsession(hass), entry.data[CONF_USERNAME], entry.data[CONF_PASSWORD]
         )
-        # Jours lus sur le portail « Suivi de consommation », gardés sur disque : {prm: {jour ISO: {kwh, kw, a}}}
-        self._store: Store[dict[str, dict[str, dict[str, Any]]]] = Store(hass, 1, f"{DOMAIN}.{entry.entry_id}")
+        self._store, self._curve_store = stores(hass, entry.entry_id)
         self._days: dict[str, dict[str, dict[str, Any]]] | None = None
+        self._curves: dict[str, dict[str, Any]] = {}
         self._contracts: dict[str, dict[str, Any]] = {}
+        self._portal_prm: str | None = None
+        self._changed = False
+        self._tz: tzinfo = dt_util.UTC
+        self._imported: dict[str, list[StatisticData]] = {}
         # Le site reste bloqué si les deux portails se connectent en même temps avec le même compte.
         self._lock = asyncio.Lock()
 
@@ -58,6 +71,8 @@ class SicaeCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
             c.get("referencePRM") or c["reference"]: c for c in contracts if not c.get("resilie")
         }
         if self._days is None:
+            self._tz = await dt_util.async_get_time_zone("Europe/Paris") or dt_util.get_default_time_zone()
+            self._curves = await self._curve_store.async_load() or {}
             self._days = await self._store.async_load() or {}
         # À part : la première lecture (tous les mois) est longue, et une panne du portail ne doit rien bloquer.
         self.config_entry.async_create_background_task(self.hass, self._async_read_portal(), f"{DOMAIN}_portail")
@@ -66,52 +81,117 @@ class SicaeCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
     def _build(self) -> dict[str, dict[str, Any]]:
         out = {}
         for prm, contract in self._contracts.items():
-            out[prm] = self._prepare(contract, self._days.get(prm, {}))
+            out[prm] = self._prepare(contract, self._days.get(prm, {}), self._curves.get(prm, {}).get("courbe", {}))
             self._import_history(prm, out[prm])
         return out
 
     async def _async_read_portal(self) -> None:
         """Quand le site se fige, garde les mois déjà lus et reprend un peu plus tard avec une nouvelle session."""
-        for attempt in range(PORTAL_TRIES):
-            if attempt:
-                await asyncio.sleep(PORTAL_RETRY_SECONDS)
+        failures = 0
+        months: dict[str, list[tuple[int, int]]] = {}  # vues déjà ouvertes pendant cette lecture
+        for _ in range(SESSIONS_MAX):
             try:
                 async with self._lock:
-                    await self._async_read_portal_months()
-                return
+                    if await self._async_read_portal_pages(months):
+                        return
+                failures = 0
+                await asyncio.sleep(SESSION_PAUSE_SECONDS)
             except SicaeAuthError as err:
                 _LOGGER.warning("Consommation par jour non lue : %s", err)
                 return
             except SicaeError as err:
-                _LOGGER.info("Lecture par jour interrompue (essai %s) : %s", attempt + 1, err)
+                failures += 1
+                _LOGGER.info("Lecture par jour interrompue (échec %s) : %s", failures, err)
+                if failures == PORTAL_TRIES:
+                    break
+                await asyncio.sleep(PORTAL_RETRY_SECONDS)
         _LOGGER.warning("Consommation par jour incomplète, suite à la prochaine lecture")
 
-    async def _async_read_portal_months(self) -> None:
-        """Lit les mois à partir du dernier connu (tous la première fois)."""
+    async def _async_read_portal_pages(self, months: dict[str, list[tuple[int, int]]]) -> bool:
+        """Une session sur le portail. Vrai quand tout est lu."""
         session = async_create_clientsession(self.hass, auto_cleanup=False)
         portal = SicaePortal(session, self.config_entry.data[CONF_USERNAME], self.config_entry.data[CONF_PASSWORD])
-        changed = False
+        self._changed = False
         try:
             await portal.login()
-            prm, months = await portal.latest()
-            if prm in self._contracts:
-                known = self._days.setdefault(prm, {})
-                last = max(known, default="0000-00")[:7]
-                for year, month in months:
-                    if f"{year}-{month:02d}" < last:
-                        continue
-                    for day, values in (await portal.month(year, month)).items():
-                        if known.get(day) != values:
-                            known[day] = values
-                            changed = True
+            finished = await self._async_read_pages(portal, months)
             await portal.logout()
+            return finished
         finally:
             session.detach()
-            if changed:
+            if self._changed:
                 await self._store.async_save(self._days)
+                await self._curve_store.async_save(self._curves)
                 self.async_set_updated_data(self._build())
 
-    def _prepare(self, contract: dict[str, Any], days: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    async def _async_read_pages(self, portal: SicaePortal, months: dict[str, list[tuple[int, int]]]) -> bool:
+        """Lit au plus PAGES_PER_SESSION pages : le mois récent de chaque vue, puis les anciens. Vrai quand tout est lu."""
+        pages = 0
+        for view in VIEWS:
+            if view in months:
+                continue
+            html = await portal.page(view)
+            pages += 1
+            prm = parse_prm(html)
+            if prm not in self._contracts:
+                # Vue absente de ce compte, ou autre point de livraison : les autres vues restent utiles.
+                months[view] = []
+                continue
+            self._changed |= self._keep(prm, view, html)
+            months[view] = parse_months(html)
+            self._portal_prm = prm
+        if (prm := self._portal_prm) is None:
+            return True
+        # Un mois est définitif une dizaine de jours après sa fin ; d'ici là, il est relu.
+        settled = (dt_util.now().date() - timedelta(days=10)).strftime("%Y-%m")
+        for view in VIEWS:
+            empty = 0
+            for year, month in reversed(months[view][:-1]):
+                name = f"{year}-{month:02d}"
+                key = f"{view}:{name}"
+                done = self._curves[prm]["fait"]
+                if key in done or key in months:
+                    continue
+                # Le site ne garde pas l'index d'avant le compteur actuel : inutile de lire tous les mois vides.
+                if view == INDEX and empty == 2:
+                    done.append(key)
+                    self._changed = True
+                    continue
+                if pages >= PAGES_PER_SESSION:
+                    return False
+                html = await portal.page(view, (year, month))
+                pages += 1
+                found = self._keep(prm, view, html)
+                self._changed |= found
+                empty = 0 if found or view != INDEX or parse_days(view, html) else empty + 1
+                if name < settled:
+                    done.append(key)
+                    self._changed = True
+                else:
+                    months[key] = []
+        return True
+
+    def _keep(self, prm: str, view: str, html: str) -> bool:
+        """Garde les mesures d'une page. Vrai si quelque chose a changé."""
+        kept = self._curves.setdefault(prm, {"fait": [], "courbe": {}})
+        if view == CURVE:
+            new = parse_curve(html, self._tz)
+            if all(kept["courbe"].get(k) == v for k, v in new.items()):
+                return False
+            kept["courbe"] |= new
+            return True
+        known = self._days.setdefault(prm, {})
+        changed = False
+        for day, values in parse_days(view, html).items():
+            if any(known.get(day, {}).get(k) != v for k, v in values.items()):
+                known[day] = known.get(day, {}) | values
+                changed = True
+        return changed
+
+    def _prepare(
+        self, contract: dict[str, Any], days: dict[str, dict[str, Any]], curve: dict[str, float]
+    ) -> dict[str, Any]:
+        days = calc.plausible(days, calc.power_kva(contract.get("tarif")))
         invoices = contract.get("factures") or []
         consumption = calc.periods(contract["releves"])
         costs = calc.invoice_costs(invoices, consumption)
@@ -124,6 +204,10 @@ class SicaeCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         common = {d: v for d, v in daily_cost.items() if d in daily_kwh}
         year_cost = calc.last_year(common)
         year_kwh = calc.last_year({d: daily_kwh[d] for d in common})
+        price = year_cost / year_kwh if year_cost and year_kwh else None
+        overview = calc.overview(daily_kwh, daily_cost, days, consumption, dt_util.now().date())
+        if fresh:
+            overview |= calc.load(curve, last_day, self._tz)
         readings = sorted(contract["releves"], key=lambda r: r["dateReleve"])
         return {
             "contract": contract,
@@ -137,39 +221,52 @@ class SicaeCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
             "daily_kwh": daily_kwh,
             "daily_cost": daily_cost,
             "year_kwh": calc.last_year(daily_kwh),
-            "price": year_cost / year_kwh if year_cost and year_kwh else None,
+            "price": price,
+            "hourly": {d: h for d, v in real.items() if (h := calc.hourly(d, v, curve, self._tz))},
             "readings_table": calc.readings_table(contract["releves"], consumption),
             "invoices_table": calc.invoices_table(invoices),
-            "overview": calc.overview(daily_kwh, daily_cost, days, consumption, dt_util.now().date()),
+            "overview": overview,
+            "fresh": fresh,
         }
 
     def _import_history(self, prm: str, data: dict[str, Any]) -> None:
-        """Tout l'historique est réécrit à chaque lecture : une estimation corrigée se corrige aussi ici."""
+        """Réécrit l'historique depuis la première valeur changée : une estimation corrigée se corrige aussi ici.
+
+        Une ligne par heure les jours où la courbe de charge est connue, sinon une ligne par jour, à minuit.
+        """
         if "recorder" not in self.hass.config.components:
             return
-        for kind, name, unit, unit_class, daily in (
-            ("consommation", "Sica consommation", UnitOfEnergy.KILO_WATT_HOUR, "energy", data["daily_kwh"]),
-            ("cout", "Sica coût TTC", CURRENCY_EURO, None, data["daily_cost"]),
+        for kind, name, unit, unit_class, daily, hourly in (
+            ("consommation", "Sica consommation", UnitOfEnergy.KILO_WATT_HOUR, "energy", data["daily_kwh"], data["hourly"]),
+            ("cout", "Sica coût TTC", CURRENCY_EURO, None, data["daily_cost"], {}),
         ):
             if not daily:
                 continue
             total = 0.0
             rows = []
             for d in sorted(daily):
-                total += daily[d]
-                rows.append(StatisticData(start=_midnight(d), state=round(daily[d], 4), sum=round(total, 4)))
+                hours = [(dt_util.utc_from_timestamp(start), kwh) for start, kwh in hourly.get(d, ())]
+                for start, value in hours or [(_midnight(d), daily[d])]:
+                    total += value
+                    rows.append(StatisticData(start=start, state=round(value, 4), sum=round(total, 4)))
+            statistic_id = f"{DOMAIN}:{kind}_{''.join(c for c in prm.lower() if c.isalnum())}"
+            before = self._imported.get(statistic_id, [])
+            same = next((n for n, (a, b) in enumerate(zip(before, rows)) if a != b), min(len(before), len(rows)))
+            self._imported[statistic_id] = rows
+            if same == len(rows):
+                continue
             async_add_external_statistics(
                 self.hass,
                 StatisticMetaData(
                     source=DOMAIN,
-                    statistic_id=f"{DOMAIN}:{kind}_{''.join(c for c in prm.lower() if c.isalnum())}",
+                    statistic_id=statistic_id,
                     name=name,
                     unit_of_measurement=unit,
                     unit_class=unit_class,
                     has_sum=True,
                     mean_type=StatisticMeanType.NONE,
                 ),
-                rows,
+                rows[same:],
             )
 
 

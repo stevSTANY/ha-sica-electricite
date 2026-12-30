@@ -124,6 +124,42 @@
       },
       "factures": {
         "name": "Factures"
+      },
+      "index_jour": {
+        "name": "Index du dernier jour"
+      },
+      "mois_en_cours": {
+        "name": "Mois en cours"
+      },
+      "mois_compare": {
+        "name": "Mois comparé à l'an dernier"
+      },
+      "sept_jours": {
+        "name": "7 derniers jours"
+      },
+      "sept_jours_compares": {
+        "name": "7 jours comparés aux 7 d'avant"
+      },
+      "cout_estime_jour": {
+        "name": "Coût estimé du dernier jour"
+      },
+      "cout_estime_mois": {
+        "name": "Coût estimé du mois"
+      },
+      "puissance_utilisee": {
+        "name": "Part de la puissance souscrite utilisée"
+      },
+      "puissance_moyenne": {
+        "name": "Puissance moyenne du dernier jour"
+      },
+      "puissance_mini": {
+        "name": "Puissance minimum du dernier jour"
+      },
+      "demi_heure_max": {
+        "name": "Demi-heure la plus forte du dernier jour"
+      },
+      "heure_chargee": {
+        "name": "Heure la plus chargée"
       }
     }
   }

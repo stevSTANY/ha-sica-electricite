@@ -2,6 +2,7 @@
 import asyncio, importlib, os, sys, time, types
 from datetime import date
 from pathlib import Path
+from zoneinfo import ZoneInfo
 root = Path(__file__).parents[1] / "custom_components" / "sicae_ely"
 pkg = types.ModuleType("sicae_ely"); pkg.__path__ = [str(root)]; sys.modules["sicae_ely"] = pkg
 api, portal, calc = (importlib.import_module(f"sicae_ely.{m}") for m in ("api", "portal", "calc"))
@@ -13,8 +14,12 @@ async def main():
         async def days():
             s = portal.SicaePortal(b, u, p); await s.login()
             try:
-                prm, months = await s.latest(); out = {}
-                for y, m in months: out |= await s.month(y, m)
+                html = await s.page("ConsoJour"); prm, months, out = portal.parse_prm(html), portal.parse_months(html), {}
+                for month in months[-3:]:  # le site se fige après une vingtaine de pages
+                    for view in portal.VIEWS:
+                        html = await s.page(view, month)
+                        if view == portal.CURVE: print(month, len(portal.parse_curve(html, ZoneInfo("Europe/Paris"))), "demi-heures"); continue
+                        for k, v in portal.parse_days(view, html).items(): out.setdefault(k, {}).update(v)
                 return prm, months, out
             finally: await s.logout()
         contracts = await api.SicaeClient(a, u, p).fetch()  # jamais en parallèle : le site bloque

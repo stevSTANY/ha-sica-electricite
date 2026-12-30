@@ -4,18 +4,27 @@
 
 <img src="custom_components/sicae_ely/brand/icon.png" width="96" alt="">
 
-Affiche dans Home Assistant les données de ton compte SICAE-ELY, le fournisseur d'électricité : relevés, factures, échéances et consommation par jour quand elle est publiée.
+Affiche dans Home Assistant les données de ton compte SICAE-ELY, le fournisseur d'électricité : relevés, factures, échéances, consommation par jour et par heure, courbe de charge et puissance quand elles sont publiées.
 
 **Projet personnel, non officiel. Il n'est ni fait, ni soutenu, ni approuvé par SICAE-ELY.**
 
 ## Ce que ça donne
 
 - index du compteur, consommation de la dernière période, de l'année et sur 12 mois ;
+- consommation du dernier jour, des 7 derniers jours et du mois, avec comparaison et coût estimé ;
+- index de chaque jour ;
+- puissance maximum, moyenne et minimum du dernier jour, part de la puissance souscrite utilisée ;
+- courbe de charge par demi-heure, journée type des 30 derniers jours et heure la plus chargée ;
+- totaux par mois, saison et année ;
 - comparaison avec l'an dernier, prévision de l'année, jour record ;
 - factures, solde, prochaine échéance, prix moyen du kWh ;
 - tout l'historique dans les statistiques, utilisable dans le tableau de bord Énergie (consommation et coût).
 
-Ce n'est pas du direct : SICAE-ELY publie un relevé par trimestre, et la consommation par jour seulement pour certaines périodes. Entre deux relevés sans détail, la consommation est répartie à parts égales sur les jours.
+Ce n'est pas du direct : SICAE-ELY publie les mesures d'un jour le lendemain, et seulement pour certaines périodes. Les statistiques vont jusqu'à l'heure quand la courbe de charge existe. Entre deux relevés sans détail, la consommation est répartie à parts égales sur les jours.
+
+Les coûts « estimés » utilisent le prix moyen de tes dernières factures, abonnement compris.
+
+La première lecture de tout l'historique prend plusieurs minutes : le site est lu doucement, page par page. Ensuite, seuls les mois récents sont relus.
 
 ## Installation
 
@@ -52,5 +61,6 @@ Il faut Home Assistant 2026.3 ou plus récent. Si le mot de passe change, Home A
 
 ```
 python tests/run_overview.py
+python tests/run_portal_pages.py  # demande aiohttp
 pip install pytest-homeassistant-custom-component && pytest
 ```

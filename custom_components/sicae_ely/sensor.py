@@ -95,6 +95,33 @@ def _on(key: str, **others: str) -> Callable[[dict[str, Any]], dict[str, Any]]:
         **{name: d["overview"].get(k) for name, k in others.items()},
     }
 
+
+
+def _fresh(key: str) -> Callable[[dict[str, Any]], Any]:
+    """Valeur du moment : rien si le site n'a plus publié de jour depuis une semaine."""
+    return lambda d: d["overview"].get(key) if d["fresh"] else None
+
+
+def _estimate(kwh: Callable[[dict[str, Any]], float | None]) -> Callable[[dict[str, Any]], float | None]:
+    """Coût au prix moyen des dernières factures, abonnement compris."""
+
+    def cost(d: dict[str, Any]) -> float | None:
+        used = kwh(d)
+        return round(used * d["price"], 2) if used is not None and d["price"] else None
+
+    return cost
+
+
+def _used_power(d: dict[str, Any]) -> float | None:
+    peak, limit = (d["today"] or {}).get("kw"), calc.power_kva(d["contract"].get("tarif"))
+    return round(peak / limit * 100, 1) if peak is not None and limit else None
+
+
+def _day_kwh(d: dict[str, Any]) -> float | None:
+    return (d["today"] or {}).get("kwh")
+
+
+WATT = {"device_class": SensorDeviceClass.POWER, "native_unit_of_measurement": UnitOfPower.WATT, "suggested_display_precision": 0}
 PERCENT = {"native_unit_of_measurement": PERCENTAGE, "suggested_display_precision": 0}
 KWH1 = {**KWH, "suggested_display_precision": 1}
 
@@ -210,13 +237,64 @@ SENSORS = (
     ),
     SicaeSensorDescription(key="prevision_annee", value=_o("forecast"), **KWH),
     SicaeSensorDescription(key="cout_trimestre", value=_o("quarter_cost"), **EURO),
-    SicaeSensorDescription(key="cout_annee", value=_o("year_cost"), attributes=_on("known_until"), **EURO),
-    SicaeSensorDescription(key="cout_12_mois", value=_o("rolling_cost"), **EURO),
+    SicaeSensorDescription(key="cout_annee", value=_o("year_cost"), attributes=_on("billed_until"), **EURO),
+    SicaeSensorDescription(key="cout_12_mois", value=_o("rolling_cost"), attributes=_on("billed_until"), **EURO),
     SicaeSensorDescription(
         key="index_debut", value=lambda d: d["readings_table"][0]["index_debut"] if d["readings_table"] else None, **KWH
     ),
     SicaeSensorDescription(
         key="nature_releve", value=lambda d: d["readings_table"][0]["nature"] if d["readings_table"] else None
+    ),
+    SicaeSensorDescription(
+        key="index_jour",
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        value=_o("index"),
+        attributes=_on("index_day"),
+        **KWH,
+    ),
+    SicaeSensorDescription(key="mois_en_cours", value=_fresh("month"), attributes=_on("known_until"), **KWH1),
+    SicaeSensorDescription(
+        key="mois_compare",
+        value=_fresh("month_versus"),
+        attributes=lambda d: {"an_dernier_kwh": d["overview"].get("month_before")},
+        **PERCENT,
+    ),
+    SicaeSensorDescription(key="sept_jours", value=_fresh("week"), attributes=_on("known_until"), **KWH1),
+    SicaeSensorDescription(
+        key="sept_jours_compares",
+        value=_fresh("week_versus"),
+        attributes=lambda d: {"semaine_avant_kwh": d["overview"].get("week_before")},
+        **PERCENT,
+    ),
+    SicaeSensorDescription(key="cout_estime_jour", value=_estimate(_day_kwh), attributes=_on("known_until"), **EURO),
+    SicaeSensorDescription(
+        key="cout_estime_mois", value=_estimate(_fresh("month")), attributes=_on("known_until"), **EURO
+    ),
+    SicaeSensorDescription(key="puissance_utilisee", value=_used_power, **PERCENT),
+    SicaeSensorDescription(
+        key="puissance_moyenne",
+        value=_o("load_mean"),
+        attributes=lambda d: {"jour": d["last_day"], "demi_heures": d["overview"].get("load_table", [])},
+        **WATT,
+    ),
+    SicaeSensorDescription(
+        key="puissance_mini",
+        value=_o("load_min"),
+        attributes=lambda d: {"heure": d["overview"].get("load_min_hour")},
+        **WATT,
+    ),
+    SicaeSensorDescription(
+        key="demi_heure_max",
+        value=_o("load_max"),
+        attributes=lambda d: {"heure": d["overview"].get("load_max_hour")},
+        **WATT,
+    ),
+    SicaeSensorDescription(
+        key="heure_chargee",
+        value=_o("busy_hour"),
+        attributes=lambda d: {
+            "energie_kwh": d["overview"].get("busy_kwh"), "journee_type": d["overview"].get("typical", [])
+        },
     ),
     SicaeSensorDescription(
         key="releves",
@@ -227,6 +305,7 @@ SENSORS = (
             "jours": d["overview"].get("day_table", []),
             "mois": d["overview"].get("months", []),
             "annees": d["overview"].get("years", []),
+            "saisons": d["overview"].get("seasons", []),
         },
     ),
     SicaeSensorDescription(
@@ -248,7 +327,7 @@ async def async_setup_entry(
 class SicaeSensor(CoordinatorEntity[SicaeCoordinator], SensorEntity):
     _attr_has_entity_name = True
     # Longs tableaux pour le tableau de bord : inutile de les recopier dans l'historique.
-    _unrecorded_attributes = frozenset({"releves", "jours", "mois", "annees", "factures", "echeances"})
+    _unrecorded_attributes = frozenset({"releves", "jours", "mois", "annees", "saisons", "factures", "echeances", "demi_heures", "journee_type"})
     entity_description: SicaeSensorDescription
 
     def __init__(self, coordinator: SicaeCoordinator, prm: str, description: SicaeSensorDescription) -> None:

@@ -1,4 +1,4 @@
-"""Portail « Suivi de consommation » (Linky) de SICAE-ELY : kWh et puissance maximum de chaque jour.
+"""Portail « Suivi de consommation » (Linky) de SICAE-ELY : kWh, index et puissance maximum de chaque jour, courbe de charge.
 
 Lecture seule : seules la page de connexion et Site_Energie.aspx sont appelées. Site_Linky.aspx, qui a des boutons
 modifiant le compteur (mode TIC, courbe de charge), ne doit jamais être appelée.
@@ -6,6 +6,7 @@ modifiant le compteur (mode TIC, courbe de charge), ne doit jamais être appelé
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime, timedelta, timezone, tzinfo
 from html import unescape
 import re
 
@@ -18,6 +19,12 @@ TIMEOUT = aiohttp.ClientTimeout(total=20)
 PAUSE = 0.5  # secondes entre deux pages : le site se fige parfois quand on lit beaucoup de mois à la suite
 LOGIN = "Login.aspx"
 ENERGY = "Site_Energie.aspx"
+ENERGY_DAY = "ConsoJour"
+PEAK = "MesureMax"
+INDEX = "IndexJour"
+CURVE = "CourbeMois"
+VIEWS = (ENERGY_DAY, PEAK, CURVE, INDEX)
+SCALE = {"wh": 0.001, "kwh": 1.0, "mwh": 1000.0, "w": 0.001, "kw": 1.0, "mw": 1000.0}
 FIELD = "ctl00$PHZonePrincipale$"
 
 _INPUT = re.compile(r"<input\b[^>]*>", re.I)
@@ -25,6 +32,10 @@ _MONTH = re.compile(r'<option\b[^>]*value="01/(\d\d)/(\d{4})"')
 _ROW = re.compile(r'<td class="TableauEnergieLabel">\s*(\d\d)/(\d\d)/(\d{4})(?:\s+(\d\d:\d\d)(?::\d\d)?)?\s*</td>(.*?)</tr>', re.S)
 _CELL = re.compile(r"<td[^>]*>(.*?)</td>", re.S)
 _PRM = re.compile(r"Mon PRM\D{0,40}?(\d{14})")
+
+
+_UNIT = re.compile(r"<th\b[^>]*>[^<]*\(en\s+([kM]?Wh?)\)", re.I)
+_POINT = re.compile(r"\['(\d{4}-\d\d-\d\d \d\d:\d\d)',\s*(-?[\d.]+),")
 
 
 def _attr(tag: str, name: str) -> str | None:
@@ -50,6 +61,45 @@ def parse_rows(html: str) -> dict[str, tuple[str | None, list[float]]]:
                 continue
         if values:
             out[f"{y}-{m}-{d}"] = (hour or None, values)
+    return out
+
+
+def parse_scale(html: str) -> float:
+    """Facteur vers kWh ou kW : le site passe tout un mois en MWh dès qu'un seul jour est très grand."""
+    m = _UNIT.search(unescape(html))
+    return SCALE[m[1].lower()] if m else 1.0
+
+
+def parse_days(view: str, html: str) -> dict[str, dict]:
+    """Jour ISO → {kwh}, {kw, a} (puissance maximum et son heure) ou {idx} (index du compteur)."""
+    scale = parse_scale(html)
+    out: dict[str, dict] = {}
+    for day, (hour, values) in parse_rows(html).items():
+        if view == ENERGY_DAY:
+            out[day] = {"kwh": round(sum(values) * scale, 3)}
+        elif view == PEAK:
+            out[day] = {"kw": round(max(values) * scale, 3), "a": hour}
+        else:
+            out[day] = {"idx": sum(values)}
+    return out
+
+
+def parse_curve(html: str, tz: tzinfo) -> dict[str, float]:
+    """Début de chaque demi-heure (secondes UTC, en texte pour le JSON) → puissance moyenne en W.
+
+    Le site note la fin de la demi-heure, à l'heure de Paris. On lit les points du graphique : le tableau, lui, met 0
+    quand la mesure manque. La nuit du passage à l'heure d'hiver, la même heure revient deux fois, dans l'ordre.
+    """
+    start = html.find("jqplot(")
+    if start < 0:
+        return {}
+    scale = parse_scale(html) * 1000
+    seen: set[str] = set()
+    out: dict[str, float] = {}
+    for when, value in _POINT.findall(html, start):
+        end = datetime.fromisoformat(when).replace(tzinfo=tz, fold=int(when in seen))
+        seen.add(when)
+        out[str(int((end.astimezone(timezone.utc) - timedelta(minutes=30)).timestamp()))] = round(float(value) * scale, 1)
     return out
 
 
@@ -111,17 +161,11 @@ class SicaePortal:
         except SicaeError:
             pass
 
-    async def latest(self) -> tuple[str | None, list[tuple[int, int]]]:
-        """Point de livraison affiché et mois disponibles."""
-        html = await self._request(ENERGY, {"Affichage": "ConsoJour"})
-        return parse_prm(html), parse_months(html)
-
-    async def month(self, year: int, month: int) -> dict[str, dict]:
-        """Jour ISO → {kwh, kw, a} (kWh du jour, puissance maximum et son heure)."""
-        when = {"Annee": str(year), "Mois": str(month)}
-        out: dict[str, dict] = {}
-        for day, (_, values) in parse_rows(await self._request(ENERGY, {"Affichage": "ConsoJour", **when})).items():
-            out.setdefault(day, {})["kwh"] = round(sum(values), 3)
-        for day, (hour, values) in parse_rows(await self._request(ENERGY, {"Affichage": "MesureMax", **when})).items():
-            out.setdefault(day, {}).update(kw=max(values), a=hour)
-        return out
+    async def page(self, view: str, month: tuple[int, int] | None = None) -> str:
+        """Une vue du site, pour un mois donné ou le plus récent."""
+        params = {"Affichage": view}
+        if view == INDEX:
+            params["IndexesSepares"] = "true"
+        if month:
+            params |= {"Annee": str(month[0]), "Mois": str(month[1])}
+        return await self._request(ENERGY, params)

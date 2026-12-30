@@ -124,6 +124,42 @@
       },
       "factures": {
         "name": "Invoices"
+      },
+      "index_jour": {
+        "name": "Last day index"
+      },
+      "mois_en_cours": {
+        "name": "This month"
+      },
+      "mois_compare": {
+        "name": "This month vs last year"
+      },
+      "sept_jours": {
+        "name": "Last 7 days"
+      },
+      "sept_jours_compares": {
+        "name": "Last 7 days vs previous 7"
+      },
+      "cout_estime_jour": {
+        "name": "Last day estimated cost"
+      },
+      "cout_estime_mois": {
+        "name": "This month estimated cost"
+      },
+      "puissance_utilisee": {
+        "name": "Subscribed power used"
+      },
+      "puissance_moyenne": {
+        "name": "Last day average power"
+      },
+      "puissance_mini": {
+        "name": "Last day minimum power"
+      },
+      "demi_heure_max": {
+        "name": "Last day highest half-hour"
+      },
+      "heure_chargee": {
+        "name": "Busiest hour"
       }
     }
   }
