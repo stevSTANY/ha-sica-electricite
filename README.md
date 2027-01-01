@@ -35,11 +35,10 @@ Les mois récents arrivent en quelques minutes. L'historique plus ancien se comp
 
 **Sica Électricité** est disponible dans le Marketplace officiel de Home Assistant (anciennement HACS). Pas besoin d'ajouter un dépôt personnalisé.
 
-1. Ouvre la page de l'intégration avec ce bouton, puis clique sur **Télécharger** :
+1. Ouvre le Marketplace, cherche **Sica Électricité**, puis clique sur **Télécharger**. Ce bouton ouvre directement la bonne page :
 
    [![Ouvrir dans le Marketplace de Home Assistant](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=stevSTANY&repository=ha-sica-electricite&category=integration)
 
-   Sans le bouton : ouvre le Marketplace et cherche **Sica Électricité**.
 2. Redémarre Home Assistant.
 3. Ajoute l'intégration avec ce bouton :
 
